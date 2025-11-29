@@ -5,8 +5,8 @@
 #include <DHT.h>
 
 // --- CONFIG WIFI ---
-const char* ssid = "Francisco";
-const char* password = "Fr@ncisco2025";
+const char* ssid = "NOME_DA_REDE";
+const char* password = "SENHA_DA_REDE";
 
 // --- CONFIG WEBSOCKET ---
 WebSocketsClient ws;
