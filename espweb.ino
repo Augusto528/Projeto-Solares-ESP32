@@ -4,9 +4,25 @@
 #include <LiquidCrystal.h>
 #include <DHT.h>
 
+// --- CUSTOM CHARS ---
+byte blockChar[8] = {
+  B11111,
+  B11111,
+  B11111,
+  B11111,
+  B11111,
+  B11111,
+  B11111,
+  B11111
+};
+
+int pot_antigo = -999; 
+float temp_antigo = -999.0;
+unsigned long ultimoTempoDisplay = 0;
+
 // --- CONFIG WIFI ---
-const char* ssid = "NOME_DA_REDE";
-const char* password = "SENHA_DA_REDE";
+const char* ssid = "Gutim";
+const char* password = "Gutim0106";
 
 // --- CONFIG WEBSOCKET ---
 WebSocketsClient ws;
@@ -52,6 +68,7 @@ void setup() {
   Serial.begin(115200);
   dht.begin();
   lcd.begin(16, 2);
+  lcd.createChar(0, blockChar);
 
   pinMode(pinoBotao, INPUT_PULLUP);
   pinMode(pinoLuzLCD, OUTPUT);
@@ -72,7 +89,7 @@ void setup() {
   Serial.println(WiFi.localIP());
 
   // ======= WEBSOCKET =======
-  ws.begin("192.168.1.9", 3001, "/");  
+  ws.begin("10.83.89.137", 3001, "/");  
   ws.onEvent(onWsEvent);
   ws.setReconnectInterval(2000);
 
@@ -81,24 +98,57 @@ void setup() {
 
 void loop() {
 
-  ws.loop();   // Mantém WebSocket vivo
+  ws.loop();
 
   // ======= BOTÃO =======
   int estadoBotao = digitalRead(pinoBotao);
   if (estadoBotao == LOW && ultimoEstadoBotao == HIGH) {
     sistemaLigado = !sistemaLigado;
-    delay(200);
+    delay(50);
 
     if (sistemaLigado) {
+      // === LIGANDO ===
       digitalWrite(pinoLuzLCD, HIGH);
       lcd.clear();
-      lcd.setCursor(0, 0);
-      lcd.print("SISTEMA ON");
-    } else {
-      digitalWrite(pinoLuzLCD, LOW);
+
+      lcd.setCursor(3, 0);
+      lcd.print("INICIANDO");
+
+      lcd.setCursor(0, 1);
+      for (int i = 0; i < 16; i++) {
+        lcd.write(byte(0));
+        delay(50);
+      }
+
+      delay(200);
       lcd.clear();
-      lcd.setCursor(0, 0);
-      lcd.print("OFF");
+
+      // === LAYOUT PRINCIPAL ===
+      lcd.setCursor(1, 0);
+      lcd.print("TEMP");
+
+      lcd.setCursor(7, 0);
+      lcd.write(byte(0));
+      lcd.setCursor(7, 1);
+      lcd.write(byte(0));
+
+      lcd.setCursor(10, 0);
+      lcd.print("MOTOR");
+
+      temp_antigo = -999;
+      pot_antigo = -999;
+
+    } else {
+      // === DESLIGANDO ===
+      lcd.clear();
+      lcd.setCursor(4, 0);
+      lcd.print("SISTEMA");
+      lcd.setCursor(4, 1);
+      lcd.print("OFFLINE");
+      delay(1000);
+
+      lcd.noDisplay();
+      digitalWrite(pinoLuzLCD, LOW);
     }
   }
   ultimoEstadoBotao = estadoBotao;
@@ -118,15 +168,26 @@ void loop() {
   pot = constrain(pot, 0, 10);
 
   // ======= DISPLAY =======
-  lcd.setCursor(0, 0);
-  lcd.print("TEMP:");
-  lcd.setCursor(6, 0);
-  lcd.print(temp);
+  if (millis() - ultimoTempoDisplay > 350) {
 
-  lcd.setCursor(0, 1);
-  lcd.print("POT:");
-  lcd.setCursor(5, 1);
-  lcd.print(pot);
+      // Atualiza TEMP (com 1 casa decimal)
+      if (abs(temp - temp_antigo) > 0.2 || temp_antigo == -999) {
+          lcd.setCursor(1, 1);
+          lcd.print(temp);
+          lcd.print(" ");
+          temp_antigo = temp;
+      }
+
+      // Atualiza MOTOR (potenciômetro 0–10 com 2 dígitos)
+      if (pot != pot_antigo) {
+          lcd.setCursor(11, 1);
+          if (pot < 10) lcd.print("0");
+          lcd.print(pot);
+          pot_antigo = pot;
+      }
+
+      ultimoTempoDisplay = millis();
+  }
 
   // ======= ENVIO PARA O SERVER =======
   if (millis() - ultimoEnvio >= 300) {
